@@ -1,0 +1,47 @@
+#!/bin/bash
+
+# Check if Node.js and npm are installed
+if ! command -v node &> /dev/null || ! command -v npm &> /dev/null; then
+    echo "Error: Node.js and npm are required but not installed."
+    exit 1
+fi
+
+# Check if Nativefier is installed, install if not
+if ! command -v nativefier &> /dev/null; then
+    echo "Nativefier not found. Installing..."
+    sudo npm install -g nativefier
+fi
+
+# Get user input
+read -p "Enter website URL: " url
+read -p "Enter application name: " name
+
+# Clean up any existing app directory with the same name
+arch=$(node -e "console.log(process.arch)")  # Get current architecture
+app_dir="${name}-linux-${arch}"
+
+# Remove any existing app directory (even if owned by root)
+if [ -d "$app_dir" ]; then
+    echo "Removing existing app directory..."
+    sudo rm -rf "$app_dir"
+fi
+
+# Build command
+echo "Building application..."
+nativefier "$url" --name "$name"
+
+# Check if build was successful
+if [[ -f "${app_dir}/${name}" ]]; then
+    # Move the built app to /usr/local/bin
+    sudo mv "$app_dir" /usr/local/bin/
+
+    # Create symlink
+    sudo ln -sf "/usr/local/bin/${app_dir}/${name}" "/usr/local/bin/$name"
+    echo "Success! Application '$name' is now available in your PATH"
+    echo "You can launch it by typing: $name"
+else
+    echo "Error: Application build failed or executable not found"
+    echo "Built files in current directory:"
+    ls -la
+    exit 1
+fi
